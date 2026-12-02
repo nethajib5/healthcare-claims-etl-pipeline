@@ -1,19 +1,19 @@
 
 import os
+from io import BytesIO
 from pathlib import Path
 
 import pandas as pd
 from dotenv import load_dotenv
 from azure.storage.blob import BlobServiceClient
 
+from pipeline_logger import logger
+
 load_dotenv()
 
-CONNECTION_STRING = os.getenv(
-    "AZURE_STORAGE_CONNECTION_STRING"
-)
+CONNECTION_STRING = os.getenv("AZURE_STORAGE_CONNECTION_STRING")
 
 PROJECT_ROOT = Path(__file__).resolve().parent
-DATA_DIR = PROJECT_ROOT / "data"
 
 BRONZE = "bronze"
 SILVER = "silver"
@@ -27,7 +27,7 @@ FILES = [
 def transform_data():
 
     if not CONNECTION_STRING:
-        raise ValueError("Azure connection string missing")
+        raise ValueError("Azure connection string is missing")
 
     service = BlobServiceClient.from_connection_string(
         CONNECTION_STRING
@@ -35,50 +35,76 @@ def transform_data():
 
     for filename in FILES:
 
-        print(f"\nProcessing {filename}...")
+        try:
+            logger.info(f"Processing file: {filename}")
+            print(f"\nProcessing {filename}...")
 
-        bronze_blob = service.get_blob_client(
-            container=BRONZE,
-            blob=filename
-        )
+            # Download from Bronze
+            bronze_blob = service.get_blob_client(
+                container=BRONZE,
+                blob=filename
+            )
 
-        data = bronze_blob.download_blob().readall()
+            data = bronze_blob.download_blob().readall()
 
-        from io import BytesIO
-        df = pd.read_csv(BytesIO(data))
+            df = pd.read_csv(BytesIO(data))
 
-        print("Original records:", len(df))
+            original_count = len(df)
+            print("Original records:", original_count)
 
-        # Remove duplicate records
-        df = df.drop_duplicates()
+            # Standardize column names
+            df.columns = (
+                df.columns
+                .str.strip()
+                .str.lower()
+            )
 
-        # Remove records without primary identifiers
-        if "claim_id" in df.columns:
-            df = df.dropna(subset=["claim_id"])
+            # Remove exact duplicate records
+            df = df.drop_duplicates()
 
-        # Standardize column names
-        df.columns = (
-            df.columns.str.strip().str.lower()
-        )
+            # Remove records without claim_id
+            if "claim_id" in df.columns:
+                df = df.dropna(subset=["claim_id"])
 
-        print("Clean records:", len(df))
+            # Normalize status values
+            if "status" in df.columns:
+                df["status"] = (
+                    df["status"]
+                    .astype("string")
+                    .str.strip()
+                    .str.upper()
+                )
 
-        # Upload cleaned data to Silver
-        silver_blob = service.get_blob_client(
-            container=SILVER,
-            blob=filename
-        )
+            cleaned_count = len(df)
 
-        output = df.to_csv(index=False).encode("utf-8")
+            print("Clean records:", cleaned_count)
+            print("Removed records:", original_count - cleaned_count)
 
-        silver_blob.upload_blob(
-            output,
-            overwrite=True
-        )
+            # Upload to Silver
+            silver_blob = service.get_blob_client(
+                container=SILVER,
+                blob=filename
+            )
 
-        print(f"Uploaded to Silver: {filename}")
+            output = df.to_csv(index=False).encode("utf-8")
 
-    print("\nBRONZE TO SILVER COMPLETED!")
+            silver_blob.upload_blob(
+                output,
+                overwrite=True
+            )
+
+            logger.info(
+                f"Successfully uploaded to Silver: {filename}"
+            )
+
+            print(f"Uploaded to Silver: {filename}")
+
+        except Exception:
+            logger.exception(f"Failed processing {filename}")
+            raise
+
+    print("\nBRONZE TO SILVER COMPLETED")
+    logger.info("Bronze-to-Silver transformation completed")
 
 if __name__ == "__main__":
     transform_data()
