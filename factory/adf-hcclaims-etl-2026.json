@@ -1,0 +1,16 @@
+{
+	"name": "adf-hcclaims-etl-2026",
+	"properties": {
+		"trustModeClaimForMi": {
+			"value": "Disabled",
+			"editable": true,
+			"isExplicitlySet": false
+		}
+	},
+	"location": "centralindia",
+	"identity": {
+		"type": "SystemAssigned",
+		"principalId": "dfde07be-8e8b-4224-ae63-c9cc7061c990",
+		"tenantId": "3ef5d6a1-d603-4bd9-92a6-4146652e0089"
+	}
+}

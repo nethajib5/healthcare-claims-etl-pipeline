@@ -1,0 +1,61 @@
+{
+	"name": "DS_Claims_Sink",
+	"properties": {
+		"linkedServiceName": {
+			"referenceName": "LS_ADLS_Healthcare",
+			"type": "LinkedServiceReference"
+		},
+		"annotations": [],
+		"type": "DelimitedText",
+		"typeProperties": {
+			"location": {
+				"type": "AzureBlobFSLocation",
+				"fileName": "claims.csv",
+				"fileSystem": "silver"
+			},
+			"columnDelimiter": ",",
+			"escapeChar": "\\",
+			"firstRowAsHeader": true,
+			"quoteChar": "\""
+		},
+		"schema": [
+			{
+				"name": "claim_id",
+				"type": "String"
+			},
+			{
+				"name": "member_id",
+				"type": "String"
+			},
+			{
+				"name": "provider_id",
+				"type": "String"
+			},
+			{
+				"name": "service_date",
+				"type": "String"
+			},
+			{
+				"name": "diagnosis_code",
+				"type": "String"
+			},
+			{
+				"name": "procedure_code",
+				"type": "String"
+			},
+			{
+				"name": "billed_amount",
+				"type": "String"
+			},
+			{
+				"name": "paid_amount",
+				"type": "String"
+			},
+			{
+				"name": "status",
+				"type": "String"
+			}
+		]
+	},
+	"type": "Microsoft.DataFactory/factories/datasets"
+}
